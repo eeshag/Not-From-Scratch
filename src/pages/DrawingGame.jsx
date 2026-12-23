@@ -1,6 +1,127 @@
 import './DrawingGame.css'
 import { useEffect, useRef, useState } from 'react'
 
+const MIN_ZOOM = 0.1
+const MAX_ZOOM = 8
+const ZOOM_STEP = 1.2
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value))
+}
+
+function drawStroke(context, stroke, minDotRadius) {
+  if (!stroke.points.length) {
+    return
+  }
+
+  context.save()
+  context.globalCompositeOperation = stroke.erase ? 'destination-out' : 'source-over'
+  context.strokeStyle = stroke.color
+  context.fillStyle = stroke.color
+  context.lineWidth = stroke.width
+  context.lineCap = 'round'
+  context.lineJoin = 'round'
+  context.beginPath()
+  context.arc(
+    stroke.points[0].x,
+    stroke.points[0].y,
+    Math.max(stroke.width / 2, minDotRadius),
+    0,
+    Math.PI * 2,
+  )
+  context.fill()
+
+  for (let index = 1; index < stroke.points.length; index += 1) {
+    context.beginPath()
+    context.moveTo(stroke.points[index - 1].x, stroke.points[index - 1].y)
+    context.lineTo(stroke.points[index].x, stroke.points[index].y)
+    context.stroke()
+  }
+  context.restore()
+}
+
+function getInkBounds(strokes) {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+
+  strokes.forEach((stroke) => {
+    if (stroke.erase || !stroke.points.length) {
+      return
+    }
+
+    const radius = stroke.width / 2
+    stroke.points.forEach((point) => {
+      minX = Math.min(minX, point.x - radius)
+      minY = Math.min(minY, point.y - radius)
+      maxX = Math.max(maxX, point.x + radius)
+      maxY = Math.max(maxY, point.y + radius)
+    })
+  })
+
+  if (!Number.isFinite(minX)) {
+    return null
+  }
+
+  return { minX, minY, maxX, maxY }
+}
+
+function downloadDrawing(strokes) {
+  const padding = 32
+  const maxSize = 4096
+  const bounds = getInkBounds(strokes)
+  const contentWidth = bounds ? Math.max(bounds.maxX - bounds.minX, 1) : 800
+  const contentHeight = bounds ? Math.max(bounds.maxY - bounds.minY, 1) : 600
+  const exportWidth = contentWidth + padding * 2
+  const exportHeight = contentHeight + padding * 2
+  const scale = Math.min(2, maxSize / exportWidth, maxSize / exportHeight)
+  const canvas = document.createElement('canvas')
+  const strokeLayer = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.ceil(exportWidth * scale))
+  canvas.height = Math.max(1, Math.ceil(exportHeight * scale))
+  strokeLayer.width = canvas.width
+  strokeLayer.height = canvas.height
+
+  const context = canvas.getContext('2d')
+  const strokeContext = strokeLayer.getContext('2d')
+  if (!context || !strokeContext) {
+    return
+  }
+
+  const originX = bounds ? bounds.minX - padding : 0
+  const originY = bounds ? bounds.minY - padding : 0
+  strokeContext.setTransform(scale, 0, 0, scale, -originX * scale, -originY * scale)
+  strokes.forEach((stroke) => drawStroke(strokeContext, stroke, 0.5 / scale))
+
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.drawImage(strokeLayer, 0, 0)
+
+  const triggerDownload = (url) => {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'drawing.png'
+    link.click()
+  }
+
+  if (canvas.toBlob) {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        triggerDownload(canvas.toDataURL('image/png'))
+        return
+      }
+
+      const url = URL.createObjectURL(blob)
+      triggerDownload(url)
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    }, 'image/png')
+    return
+  }
+
+  triggerDownload(canvas.toDataURL('image/png'))
+}
+
 export default function DrawingGame() {
   const [showInstructions, setShowInstructions] = useState(false)
   const [showSidebar, setShowSidebar] = useState(true)
@@ -10,6 +131,8 @@ export default function DrawingGame() {
   const [eraserMode, setEraserMode] = useState('width')
   const [eraserWidth, setEraserWidth] = useState(20)
   const [keyboardPenDown, setKeyboardPenDown] = useState(false)
+  const [viewZoom, setViewZoom] = useState(1)
+  const [isPanning, setIsPanning] = useState(false)
   const drawingBoardRef = useRef(null)
   const canvasRef = useRef(null)
   const isPointerDownRef = useRef(false)
@@ -17,9 +140,19 @@ export default function DrawingGame() {
   const penWidthRef = useRef(penWidth)
   const eraserWidthRef = useRef(eraserWidth)
   const selectedColorRef = useRef(selectedColor)
+  const activeToolRef = useRef(activeTool)
+  const eraserModeRef = useRef(eraserMode)
   const lastPointRef = useRef(null)
   const strokesRef = useRef([])
   const activeStrokeRef = useRef(null)
+  const cameraRef = useRef({ x: 0, y: 0, zoom: 1 })
+  const redrawRef = useRef(() => {})
+  const spaceDownRef = useRef(false)
+  const panStartRef = useRef(null)
+  const pointersRef = useRef(new Map())
+  const pinchRef = useRef(null)
+  const zoomByRef = useRef(() => {})
+  const resetViewRef = useRef(() => {})
   const colorOptions = [
     '#18181b',
     '#ef4444',
@@ -56,6 +189,14 @@ export default function DrawingGame() {
   }, [keyboardPenDown])
 
   useEffect(() => {
+    activeToolRef.current = activeTool
+  }, [activeTool])
+
+  useEffect(() => {
+    eraserModeRef.current = eraserMode
+  }, [eraserMode])
+
+  useEffect(() => {
     const canvas = canvasRef.current
     const drawingBoard = drawingBoardRef.current
 
@@ -63,34 +204,44 @@ export default function DrawingGame() {
       return undefined
     }
 
+    const applyScreenTransform = (context) => {
+      const dpr = window.devicePixelRatio || 1
+      context.setTransform(dpr, 0, 0, dpr, 0, 0)
+      context.lineCap = 'round'
+      context.lineJoin = 'round'
+    }
+
+    const applyWorldTransform = (context) => {
+      const { x, y, zoom } = cameraRef.current
+      applyScreenTransform(context)
+      context.translate(-x * zoom, -y * zoom)
+      context.scale(zoom, zoom)
+    }
+
+    const strokeLayer = document.createElement('canvas')
+
     const redrawCanvas = () => {
       const context = canvas.getContext('2d')
-      if (!context) {
+      const strokeContext = strokeLayer.getContext('2d')
+      if (!context || !strokeContext) {
         return
       }
 
       const { clientWidth, clientHeight } = drawingBoard
+      applyScreenTransform(context)
       context.clearRect(0, 0, clientWidth, clientHeight)
+      context.fillStyle = '#ffffff'
+      context.fillRect(0, 0, clientWidth, clientHeight)
 
-      strokesRef.current.forEach((stroke) => {
-        if (!stroke.points.length) {
-          return
-        }
+      applyScreenTransform(strokeContext)
+      strokeContext.clearRect(0, 0, clientWidth, clientHeight)
+      applyWorldTransform(strokeContext)
+      strokesRef.current.forEach((stroke) =>
+        drawStroke(strokeContext, stroke, 0.5 / cameraRef.current.zoom),
+      )
 
-        context.strokeStyle = stroke.color
-        context.fillStyle = stroke.color
-        context.lineWidth = stroke.width
-        context.beginPath()
-        context.arc(stroke.points[0].x, stroke.points[0].y, Math.max(stroke.width / 2, 1), 0, Math.PI * 2)
-        context.fill()
-
-        for (let index = 1; index < stroke.points.length; index += 1) {
-          context.beginPath()
-          context.moveTo(stroke.points[index - 1].x, stroke.points[index - 1].y)
-          context.lineTo(stroke.points[index].x, stroke.points[index].y)
-          context.stroke()
-        }
-      })
+      applyScreenTransform(context)
+      context.drawImage(strokeLayer, 0, 0, clientWidth, clientHeight)
     }
 
     const resizeCanvas = () => {
@@ -105,27 +256,50 @@ export default function DrawingGame() {
       canvas.height = Math.floor(clientHeight * dpr)
       canvas.style.width = `${clientWidth}px`
       canvas.style.height = `${clientHeight}px`
-
-      const context = canvas.getContext('2d')
-      if (!context) {
-        return
-      }
-
-      context.setTransform(1, 0, 0, 1, 0, 0)
-      context.scale(dpr, dpr)
-      context.lineCap = 'round'
-      context.lineJoin = 'round'
+      strokeLayer.width = canvas.width
+      strokeLayer.height = canvas.height
       redrawCanvas()
     }
 
+    redrawRef.current = redrawCanvas
     resizeCanvas()
     const observer = new ResizeObserver(resizeCanvas)
     observer.observe(drawingBoard)
     window.addEventListener('resize', resizeCanvas)
 
+    const handleWheel = (event) => {
+      event.preventDefault()
+      const rect = canvas.getBoundingClientRect()
+      const screenX = event.clientX - rect.left
+      const screenY = event.clientY - rect.top
+      const camera = cameraRef.current
+
+      const shouldPanWithWheel =
+        !event.ctrlKey && !event.metaKey && Math.abs(event.deltaX) > Math.abs(event.deltaY)
+      if (shouldPanWithWheel) {
+        camera.x += event.deltaX / camera.zoom
+        camera.y += event.deltaY / camera.zoom
+      } else {
+        const factor = Math.exp(-event.deltaY * 0.0018)
+        const nextZoom = clamp(camera.zoom * factor, MIN_ZOOM, MAX_ZOOM)
+        const worldX = camera.x + screenX / camera.zoom
+        const worldY = camera.y + screenY / camera.zoom
+        camera.zoom = nextZoom
+        camera.x = worldX - screenX / nextZoom
+        camera.y = worldY - screenY / nextZoom
+        setViewZoom(nextZoom)
+      }
+
+      redrawCanvas()
+    }
+
+    canvas.addEventListener('wheel', handleWheel, { passive: false })
+
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', resizeCanvas)
+      canvas.removeEventListener('wheel', handleWheel)
+      redrawRef.current = () => {}
     }
   }, [])
 
@@ -141,13 +315,47 @@ export default function DrawingGame() {
         setKeyboardPenDown(false)
         lastPointRef.current = null
       }
+
+      if (event.code === 'Space') {
+        event.preventDefault()
+        spaceDownRef.current = true
+        setIsPanning(true)
+      }
+
+      if (event.key === '=' || event.key === '+') {
+        event.preventDefault()
+        zoomByRef.current(ZOOM_STEP)
+      }
+
+      if (event.key === '-' || event.key === '_') {
+        event.preventDefault()
+        zoomByRef.current(1 / ZOOM_STEP)
+      }
+
+      if (event.key === '0') {
+        event.preventDefault()
+        resetViewRef.current()
+      }
+    }
+
+    const handleKeyUp = (event) => {
+      if (event.code === 'Space') {
+        spaceDownRef.current = false
+        if (!panStartRef.current) {
+          setIsPanning(false)
+        }
+      }
     }
 
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    window.addEventListener('keyup', handleKeyUp)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keyup', handleKeyUp)
+    }
   }, [])
 
-  const getPoint = (event) => {
+  const getScreenPoint = (event) => {
     const canvas = canvasRef.current
     if (!canvas) {
       return null
@@ -160,32 +368,23 @@ export default function DrawingGame() {
     }
   }
 
-  const drawSegment = (from, to, width, color) => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext('2d')
-    if (!context || !from || !to) {
-      return
+  const screenToWorld = (screenPoint) => {
+    const camera = cameraRef.current
+    return {
+      x: camera.x + screenPoint.x / camera.zoom,
+      y: camera.y + screenPoint.y / camera.zoom,
     }
-
-    context.strokeStyle = color
-    context.lineWidth = width
-    context.beginPath()
-    context.moveTo(from.x, from.y)
-    context.lineTo(to.x, to.y)
-    context.stroke()
   }
 
-  const drawDot = (point, width, color) => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext('2d')
-    if (!context || !point) {
-      return
-    }
+  const getWorldPoint = (event) => {
+    const screenPoint = getScreenPoint(event)
+    return screenPoint ? screenToWorld(screenPoint) : null
+  }
 
-    context.fillStyle = color
-    context.beginPath()
-    context.arc(point.x, point.y, Math.max(width / 2, 1), 0, Math.PI * 2)
-    context.fill()
+  const currentStrokeWidth = () => {
+    const screenWidth =
+      activeToolRef.current === 'eraser' ? eraserWidthRef.current : penWidthRef.current
+    return screenWidth / cameraRef.current.zoom
   }
 
   const pointToSegmentDistance = (point, from, to) => {
@@ -205,89 +404,165 @@ export default function DrawingGame() {
   }
 
   const removeStrokeAtPoint = (point) => {
+    const zoom = cameraRef.current.zoom
     for (let index = strokesRef.current.length - 1; index >= 0; index -= 1) {
       const stroke = strokesRef.current[index]
-      const threshold = Math.max(8, stroke.width / 2 + 4)
+      const threshold = Math.max(8 / zoom, stroke.width / 2 + 4 / zoom)
       const points = stroke.points
 
-      if (!points.length) {
+      if (stroke.erase || !points.length) {
         continue
       }
 
-      if (points.length === 1) {
-        if (Math.hypot(point.x - points[0].x, point.y - points[0].y) <= threshold) {
-          strokesRef.current.splice(index, 1)
-          const canvas = canvasRef.current
-          const drawingBoard = drawingBoardRef.current
-          const context = canvas?.getContext('2d')
-          if (canvas && drawingBoard && context) {
-            context.clearRect(0, 0, drawingBoard.clientWidth, drawingBoard.clientHeight)
-            strokesRef.current.forEach((savedStroke) => {
-              if (!savedStroke.points.length) {
-                return
+      const hit =
+        points.length === 1
+          ? Math.hypot(point.x - points[0].x, point.y - points[0].y) <= threshold
+          : points.some((currentPoint, pointIndex) => {
+              if (pointIndex === 0) {
+                return false
               }
-
-              context.strokeStyle = savedStroke.color
-              context.fillStyle = savedStroke.color
-              context.lineWidth = savedStroke.width
-              context.beginPath()
-              context.arc(savedStroke.points[0].x, savedStroke.points[0].y, Math.max(savedStroke.width / 2, 1), 0, Math.PI * 2)
-              context.fill()
-
-              for (let pointIndex = 1; pointIndex < savedStroke.points.length; pointIndex += 1) {
-                context.beginPath()
-                context.moveTo(savedStroke.points[pointIndex - 1].x, savedStroke.points[pointIndex - 1].y)
-                context.lineTo(savedStroke.points[pointIndex].x, savedStroke.points[pointIndex].y)
-                context.stroke()
-              }
+              return (
+                pointToSegmentDistance(point, points[pointIndex - 1], currentPoint) <= threshold
+              )
             })
-          }
-          return
-        }
-        continue
-      }
 
-      for (let pointIndex = 1; pointIndex < points.length; pointIndex += 1) {
-        const distance = pointToSegmentDistance(point, points[pointIndex - 1], points[pointIndex])
-        if (distance <= threshold) {
-          strokesRef.current.splice(index, 1)
-          const canvas = canvasRef.current
-          const drawingBoard = drawingBoardRef.current
-          const context = canvas?.getContext('2d')
-          if (canvas && drawingBoard && context) {
-            context.clearRect(0, 0, drawingBoard.clientWidth, drawingBoard.clientHeight)
-            strokesRef.current.forEach((savedStroke) => {
-              if (!savedStroke.points.length) {
-                return
-              }
-
-              context.strokeStyle = savedStroke.color
-              context.fillStyle = savedStroke.color
-              context.lineWidth = savedStroke.width
-              context.beginPath()
-              context.arc(savedStroke.points[0].x, savedStroke.points[0].y, Math.max(savedStroke.width / 2, 1), 0, Math.PI * 2)
-              context.fill()
-
-              for (let redrawPointIndex = 1; redrawPointIndex < savedStroke.points.length; redrawPointIndex += 1) {
-                context.beginPath()
-                context.moveTo(savedStroke.points[redrawPointIndex - 1].x, savedStroke.points[redrawPointIndex - 1].y)
-                context.lineTo(savedStroke.points[redrawPointIndex].x, savedStroke.points[redrawPointIndex].y)
-                context.stroke()
-              }
-            })
-          }
-          return
-        }
+      if (hit) {
+        strokesRef.current.splice(index, 1)
+        redrawRef.current()
+        return
       }
     }
   }
 
+  const zoomAtScreenPoint = (screenX, screenY, nextZoom) => {
+    const camera = cameraRef.current
+    const zoom = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM)
+    const worldX = camera.x + screenX / camera.zoom
+    const worldY = camera.y + screenY / camera.zoom
+    camera.zoom = zoom
+    camera.x = worldX - screenX / zoom
+    camera.y = worldY - screenY / zoom
+    setViewZoom(zoom)
+    redrawRef.current()
+  }
+
+  const zoomBy = (factor) => {
+    const drawingBoard = drawingBoardRef.current
+    if (!drawingBoard) {
+      return
+    }
+
+    zoomAtScreenPoint(
+      drawingBoard.clientWidth / 2,
+      drawingBoard.clientHeight / 2,
+      cameraRef.current.zoom * factor,
+    )
+  }
+
+  const resetView = () => {
+    cameraRef.current = { x: 0, y: 0, zoom: 1 }
+    setViewZoom(1)
+    redrawRef.current()
+  }
+
+  useEffect(() => {
+    zoomByRef.current = zoomBy
+    resetViewRef.current = resetView
+  })
+
+  const shouldPan = (event) =>
+    activeToolRef.current === 'pan' || spaceDownRef.current || event.button === 1
+
+  const startPan = (event) => {
+    const screenPoint = getScreenPoint(event)
+    if (!screenPoint) {
+      return
+    }
+
+    panStartRef.current = {
+      screenX: screenPoint.x,
+      screenY: screenPoint.y,
+      cameraX: cameraRef.current.x,
+      cameraY: cameraRef.current.y,
+    }
+    setIsPanning(true)
+    isPointerDownRef.current = false
+    activeStrokeRef.current = null
+    lastPointRef.current = null
+  }
+
+  const updatePan = (event) => {
+    const panStart = panStartRef.current
+    const screenPoint = getScreenPoint(event)
+    if (!panStart || !screenPoint) {
+      return
+    }
+
+    const zoom = cameraRef.current.zoom
+    cameraRef.current.x = panStart.cameraX - (screenPoint.x - panStart.screenX) / zoom
+    cameraRef.current.y = panStart.cameraY - (screenPoint.y - panStart.screenY) / zoom
+    redrawRef.current()
+  }
+
+  const stopPan = () => {
+    panStartRef.current = null
+    if (!spaceDownRef.current) {
+      setIsPanning(false)
+    }
+  }
+
+  const beginStroke = (point) => {
+    const stroke = {
+      color: activeToolRef.current === 'eraser' ? '#ffffff' : selectedColorRef.current,
+      width: currentStrokeWidth(),
+      erase: activeToolRef.current === 'eraser',
+      points: [point],
+    }
+
+    activeStrokeRef.current = stroke
+    strokesRef.current.push(stroke)
+    redrawRef.current()
+  }
+
   const handlePointerDown = (event) => {
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {
+      // Some environments cannot capture synthetic or already-released pointers.
+    }
+    pointersRef.current.set(event.pointerId, getScreenPoint(event))
+
+    if (pointersRef.current.size === 2) {
+      const points = [...pointersRef.current.values()]
+      const [first, second] = points
+      if (first && second) {
+        pinchRef.current = {
+          distance: Math.hypot(second.x - first.x, second.y - first.y),
+          zoom: cameraRef.current.zoom,
+          centerX: (first.x + second.x) / 2,
+          centerY: (first.y + second.y) / 2,
+          cameraX: cameraRef.current.x,
+          cameraY: cameraRef.current.y,
+        }
+      }
+      isPointerDownRef.current = false
+      activeStrokeRef.current = null
+      lastPointRef.current = null
+      stopPan()
+      return
+    }
+
+    if (shouldPan(event) || event.button === 1) {
+      event.preventDefault()
+      startPan(event)
+      return
+    }
+
     if (event.button !== 0) {
       return
     }
 
-    const point = getPoint(event)
+    const point = getWorldPoint(event)
     if (!point) {
       return
     }
@@ -295,24 +570,51 @@ export default function DrawingGame() {
     isPointerDownRef.current = true
     lastPointRef.current = point
 
-    if (activeTool === 'eraser' && eraserMode === 'object') {
+    if (activeToolRef.current === 'eraser' && eraserModeRef.current === 'object') {
       removeStrokeAtPoint(point)
       return
     }
 
-    const stroke = {
-      color: activeTool === 'eraser' ? '#ffffff' : selectedColorRef.current,
-      width: activeTool === 'eraser' ? eraserWidthRef.current : penWidthRef.current,
-      points: [point],
-    }
-
-    activeStrokeRef.current = stroke
-    strokesRef.current.push(stroke)
-    drawDot(point, stroke.width, stroke.color)
+    beginStroke(point)
   }
 
   const handlePointerMove = (event) => {
-    const point = getPoint(event)
+    if (pointersRef.current.has(event.pointerId)) {
+      pointersRef.current.set(event.pointerId, getScreenPoint(event))
+    }
+
+    if (pinchRef.current && pointersRef.current.size >= 2) {
+      const points = [...pointersRef.current.values()]
+      const [first, second] = points
+      if (!first || !second) {
+        return
+      }
+
+      const pinch = pinchRef.current
+      const distance = Math.hypot(second.x - first.x, second.y - first.y)
+      const centerX = (first.x + second.x) / 2
+      const centerY = (first.y + second.y) / 2
+      const nextZoom = clamp(
+        pinch.zoom * (distance / Math.max(pinch.distance, 1)),
+        MIN_ZOOM,
+        MAX_ZOOM,
+      )
+      const worldX = pinch.cameraX + pinch.centerX / pinch.zoom
+      const worldY = pinch.cameraY + pinch.centerY / pinch.zoom
+      cameraRef.current.zoom = nextZoom
+      cameraRef.current.x = worldX - centerX / nextZoom
+      cameraRef.current.y = worldY - centerY / nextZoom
+      setViewZoom(nextZoom)
+      redrawRef.current()
+      return
+    }
+
+    if (panStartRef.current) {
+      updatePan(event)
+      return
+    }
+
+    const point = getWorldPoint(event)
     if (!point) {
       return
     }
@@ -323,7 +625,7 @@ export default function DrawingGame() {
       return
     }
 
-    if (activeTool === 'eraser' && eraserMode === 'object') {
+    if (activeToolRef.current === 'eraser' && eraserModeRef.current === 'object') {
       removeStrokeAtPoint(point)
       lastPointRef.current = point
       return
@@ -331,14 +633,7 @@ export default function DrawingGame() {
 
     if (!lastPointRef.current) {
       lastPointRef.current = point
-      const stroke = {
-        color: activeTool === 'eraser' ? '#ffffff' : selectedColorRef.current,
-        width: activeTool === 'eraser' ? eraserWidthRef.current : penWidthRef.current,
-        points: [point],
-      }
-      activeStrokeRef.current = stroke
-      strokesRef.current.push(stroke)
-      drawDot(point, stroke.width, stroke.color)
+      beginStroke(point)
       return
     }
 
@@ -347,19 +642,28 @@ export default function DrawingGame() {
       stroke.points.push(point)
     }
 
-    const strokeColor = activeTool === 'eraser' ? '#ffffff' : selectedColorRef.current
-    const strokeWidth = activeTool === 'eraser' ? eraserWidthRef.current : penWidthRef.current
-    drawSegment(lastPointRef.current, point, strokeWidth, strokeColor)
     lastPointRef.current = point
+    redrawRef.current()
   }
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (event) => {
+    pointersRef.current.delete(event.pointerId)
+    if (pointersRef.current.size < 2) {
+      pinchRef.current = null
+    }
+
+    if (panStartRef.current) {
+      stopPan()
+    }
+
     isPointerDownRef.current = false
     activeStrokeRef.current = null
     if (!keyboardPenDownRef.current) {
       lastPointRef.current = null
     }
   }
+
+  const canvasCursor = isPanning || activeTool === 'pan' ? 'grab' : 'crosshair'
 
   return (
     <main className="drawing-game-page">
@@ -389,7 +693,7 @@ export default function DrawingGame() {
       >
         <h2>Tools</h2>
         <p className="control-label">Active tool</p>
-        <div className="tool-options">
+        <div className="tool-options tool-options-three">
           <button
             type="button"
             className={`tool-button ${activeTool === 'pen' ? 'selected' : ''}`}
@@ -403,6 +707,13 @@ export default function DrawingGame() {
             onClick={() => setActiveTool('eraser')}
           >
             Eraser
+          </button>
+          <button
+            type="button"
+            className={`tool-button ${activeTool === 'pan' ? 'selected' : ''}`}
+            onClick={() => setActiveTool('pan')}
+          >
+            Move
           </button>
         </div>
 
@@ -484,9 +795,21 @@ export default function DrawingGame() {
             )}
           </>
         )}
+
+        {activeTool === 'pan' && (
+          <p className="pan-help">Drag the board to move around. Scroll to zoom in or out.</p>
+        )}
+
         <p className="pen-state">
           Keyboard pen: <strong>{keyboardPenDown ? 'Down' : 'Up'}</strong>
         </p>
+        <button
+          type="button"
+          className="download-button"
+          onClick={() => downloadDrawing(strokesRef.current)}
+        >
+          Download drawing
+        </button>
       </aside>
 
       {showInstructions && (
@@ -500,7 +823,12 @@ export default function DrawingGame() {
             To draw with your keyboard, use the Down Arrow for pen down and the Up
             Arrow for pen up.
           </p>
+          <p>
+            Scroll to zoom in and out. Hold Space and drag, or use the Move tool, to
+            slide around the infinite board.
+          </p>
           <p>Use the left sidebar to adjust pen width, colors, and other features.</p>
+          <p>Use Download drawing to save the whole board as a PNG image.</p>
         </section>
       )}
 
@@ -509,14 +837,38 @@ export default function DrawingGame() {
           <canvas
             ref={canvasRef}
             className="drawing-canvas"
+            style={{ cursor: canvasCursor }}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
-            onPointerLeave={handlePointerUp}
             onPointerCancel={handlePointerUp}
+            onContextMenu={(event) => event.preventDefault()}
           />
         </div>
       </section>
+
+      <div className="zoom-controls" aria-label="Board zoom">
+        <button type="button" onClick={() => zoomBy(1 / ZOOM_STEP)} aria-label="Zoom out">
+          −
+        </button>
+        <span>{Math.round(viewZoom * 100)}%</span>
+        <button type="button" onClick={() => zoomBy(ZOOM_STEP)} aria-label="Zoom in">
+          +
+        </button>
+        <button type="button" className="zoom-reset" onClick={resetView}>
+          Reset
+        </button>
+      </div>
+
+      {!showSidebar && (
+        <button
+          type="button"
+          className="download-fab"
+          onClick={() => downloadDrawing(strokesRef.current)}
+        >
+          Download drawing
+        </button>
+      )}
     </main>
   )
 }

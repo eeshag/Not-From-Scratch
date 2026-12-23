@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { ScratchKatConfetti } from '../components/ScratchKatConfetti.jsx'
 import catchingStarsCard from '../assets/catching-stars-card.png'
 import drawingGameCard from '../assets/drawing-game-card.png'
+import spirographCard from '../assets/spirograph-card.png'
+import coloringGameCard from '../assets/coloring-game-card.png'
 
 const games = [
   {
@@ -24,7 +26,7 @@ const games = [
     publishedLabel: 'Jun 07, 2020',
     facts: [
       'Draw with the mouse or the arrow keys.',
-      'Pen, eraser, colors, and a blank canvas.',
+      'Pen, eraser, colors, zoom, and a download for your drawing.',
     ],
     scratchUrl: 'https://scratch.mit.edu/projects/402261773/',
     to: '/drawing',
@@ -41,26 +43,22 @@ const games = [
     ],
     scratchUrl: 'https://scratch.mit.edu/projects/403537003/',
     to: '/spirograph',
-    doodle: 'spirograph',
-    cardBorder: '#166534',
+    cardImage: spirographCard,
+    cardBorder: '#0a4a2b',
+  },
+  {
+    name: 'Coloring Game',
+    published: '2020-06-10',
+    facts: [
+      'Pick from 6 coloring worksheets and color them your way.',
+      'Tap to fill sections, color freehand under the lines, zoom, and download.',
+    ],
+    scratchUrl: 'https://scratch.mit.edu/projects/402927688/',
+    to: '/coloring',
+    cardImage: coloringGameCard,
+    cardBorder: '#9b6dff',
   },
 ].sort((a, b) => a.published.localeCompare(b.published))
-
-function SpirographDoodle() {
-  return (
-    <svg className="timeline-doodle" viewBox="0 0 120 90" aria-hidden="true">
-      <g fill="none" stroke="#166534" strokeWidth="2.2">
-        <ellipse cx="60" cy="45" rx="34" ry="16" transform="rotate(0 60 45)" />
-        <ellipse cx="60" cy="45" rx="34" ry="16" transform="rotate(30 60 45)" />
-        <ellipse cx="60" cy="45" rx="34" ry="16" transform="rotate(60 60 45)" />
-        <ellipse cx="60" cy="45" rx="34" ry="16" transform="rotate(90 60 45)" />
-        <ellipse cx="60" cy="45" rx="34" ry="16" transform="rotate(120 60 45)" />
-        <ellipse cx="60" cy="45" rx="34" ry="16" transform="rotate(150 60 45)" />
-      </g>
-      <circle cx="60" cy="45" r="4" fill="#166534" />
-    </svg>
-  )
-}
 
 function GameInfo({ game, align }) {
   return (
@@ -69,12 +67,14 @@ function GameInfo({ game, align }) {
       style={{ '--card-border': game.cardBorder }}
     >
       <ul>
-        <li>Published on {game.publishedLabel}</li>
-        <li>
-          <a href={game.scratchUrl} target="_blank" rel="noreferrer">
-            Play Original Game Here
-          </a>
-        </li>
+        {game.publishedLabel && <li>Published on {game.publishedLabel}</li>}
+        {game.scratchUrl && (
+          <li>
+            <a href={game.scratchUrl} target="_blank" rel="noreferrer">
+              Play Original Game Here
+            </a>
+          </li>
+        )}
         {game.facts.map((fact) => (
           <li key={fact}>{fact}</li>
         ))}
@@ -84,18 +84,9 @@ function GameInfo({ game, align }) {
 }
 
 function GamePanel({ game }) {
-  if (game.cardImage) {
-    return (
-      <Link className="timeline-panel timeline-panel-image" to={game.to} aria-label={game.name}>
-        <img src={game.cardImage} alt="" />
-      </Link>
-    )
-  }
-
   return (
-    <Link className="timeline-panel" to={game.to}>
-      <SpirographDoodle />
-      <span className="timeline-panel-name">{game.name}</span>
+    <Link className="timeline-panel timeline-panel-image" to={game.to} aria-label={game.name}>
+      <img src={game.cardImage} alt="" />
     </Link>
   )
 }

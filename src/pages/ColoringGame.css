@@ -1,0 +1,363 @@
+.coloring-game-page {
+  position: relative;
+  min-height: calc(100vh - var(--site-header-height));
+  height: calc(100vh - var(--site-header-height));
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  color: #111827;
+  overflow: hidden;
+  background: #f4f4f5;
+}
+
+.coloring-game-page .sidebar-toggle {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  height: 40px;
+  border: 1px solid #d4d4d8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #18181b;
+  font-weight: 600;
+  padding: 0 0.8rem;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.coloring-game-page .sidebar-toggle:hover {
+  border-color: #a1a1aa;
+}
+
+.coloring-game-page .info-button {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #d4d4d8;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #18181b;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.coloring-game-page .info-button:hover {
+  border-color: #a1a1aa;
+}
+
+.coloring-game-page .tools-sidebar {
+  position: absolute;
+  left: 1rem;
+  top: 3.8rem;
+  width: 252px;
+  max-height: calc(100% - 4.8rem);
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  padding: 0.9rem;
+  box-sizing: border-box;
+  box-shadow: 0 16px 30px rgba(17, 24, 39, 0.12);
+  z-index: 2;
+  text-align: left;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.coloring-game-page .tools-sidebar.closed {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-12px);
+}
+
+.coloring-game-page .tools-sidebar h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.coloring-game-page .control-label {
+  margin: 0 0 0.45rem;
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #3f3f46;
+}
+
+.coloring-game-page .tools-sidebar input[type='range'] {
+  width: 100%;
+  margin: 0 0 0.85rem;
+}
+
+.coloring-game-page .worksheet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.45rem;
+  margin: 0 0 0.95rem;
+}
+
+.coloring-game-page .worksheet-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border: 1.5px solid #e4e4e7;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #27272a;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.coloring-game-page .worksheet-option:hover {
+  border-color: #a1a1aa;
+}
+
+.coloring-game-page .worksheet-option.selected {
+  border-color: #111827;
+  background: #f3f4f6;
+}
+
+.coloring-game-page .worksheet-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  display: block;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #ececef;
+}
+
+.coloring-game-page .worksheet-name {
+  font-size: 0.73rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: #27272a;
+}
+
+.coloring-game-page .tool-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  margin: 0 0 0.85rem;
+}
+
+.coloring-game-page .tool-button {
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #27272a;
+  padding: 0.45rem 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.coloring-game-page .tool-button:hover {
+  border-color: #a1a1aa;
+}
+
+.coloring-game-page .tool-button.selected {
+  border-color: #111827;
+  background: #f3f4f6;
+}
+
+.coloring-game-page .color-options {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.45rem;
+}
+
+.coloring-game-page .color-swatch {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: 2px solid #e4e4e7;
+  border-radius: 8px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.coloring-game-page .color-swatch.selected {
+  border-color: #111827;
+  box-shadow: 0 0 0 1px #111827;
+}
+
+.coloring-game-page .custom-color-label {
+  margin-top: 0.75rem;
+}
+
+.coloring-game-page .custom-color-input {
+  width: 100%;
+  height: 36px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+  padding: 0.2rem;
+  box-sizing: border-box;
+}
+
+.coloring-game-page .eraser-mode-label {
+  margin-top: 0.2rem;
+}
+
+.coloring-game-page .pan-help {
+  margin: 0 0 0.85rem;
+  font-size: 0.83rem;
+  line-height: 1.4;
+  color: #52525b;
+}
+
+.coloring-game-page .pen-state {
+  margin-top: 0.85rem;
+  font-size: 0.83rem;
+  color: #52525b;
+}
+
+.coloring-game-page .sidebar-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+}
+
+.coloring-game-page .clear-button,
+.coloring-game-page .download-button,
+.coloring-game-page .download-fab {
+  border: 1px solid #d4d4d8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #18181b;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.coloring-game-page .clear-button,
+.coloring-game-page .download-button {
+  width: 100%;
+  height: 36px;
+  font-size: 0.85rem;
+}
+
+.coloring-game-page .download-fab {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  height: 40px;
+  padding: 0 0.9rem;
+  box-shadow: 0 16px 30px rgba(17, 24, 39, 0.12);
+  z-index: 2;
+}
+
+.coloring-game-page .clear-button:hover,
+.coloring-game-page .download-button:hover,
+.coloring-game-page .download-fab:hover {
+  border-color: #a1a1aa;
+}
+
+.coloring-game-page .zoom-controls {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem;
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  box-shadow: 0 16px 30px rgba(17, 24, 39, 0.12);
+  z-index: 2;
+}
+
+.coloring-game-page .zoom-controls button {
+  min-width: 36px;
+  height: 36px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #18181b;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.coloring-game-page .zoom-controls button:hover {
+  border-color: #a1a1aa;
+}
+
+.coloring-game-page .zoom-controls span {
+  min-width: 3.4rem;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #3f3f46;
+}
+
+.coloring-game-page .zoom-reset {
+  padding: 0 0.7rem;
+  font-size: 0.82rem !important;
+}
+
+.coloring-game-page .instructions-panel {
+  position: absolute;
+  top: 3.8rem;
+  right: 1rem;
+  width: min(330px, calc(100% - 2rem));
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  padding: 0.9rem;
+  text-align: left;
+  box-shadow: 0 16px 30px rgba(17, 24, 39, 0.12);
+  z-index: 2;
+}
+
+.coloring-game-page .instructions-panel h1 {
+  margin: 0 0 0.6rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.coloring-game-page .instructions-panel p {
+  margin: 0 0 0.45rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #3f3f46;
+}
+
+.coloring-game-page .instructions-panel p:last-child {
+  margin-bottom: 0;
+}
+
+.coloring-game-page .drawing-board-wrap {
+  width: 100%;
+  min-height: 100%;
+  height: 100%;
+  display: flex;
+  align-items: stretch;
+  padding-top: 0;
+  box-sizing: border-box;
+}
+
+.coloring-game-page .drawing-board {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  background: #f4f4f5;
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.coloring-game-page .drawing-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}

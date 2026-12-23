@@ -3,6 +3,7 @@ import { SiteHeader } from './components/SiteHeader.jsx'
 import HomePage from './pages/HomePage.jsx'
 import AboutPage from './pages/AboutPage.jsx'
 import DrawingGame from './pages/DrawingGame.jsx'
+import ColoringGame from './pages/ColoringGame.jsx'
 import Spirograph from './pages/Spirograph.jsx'
 import CatchingStars from './pages/CatchingStars.jsx'
 
@@ -14,6 +15,7 @@ function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/drawing" element={<DrawingGame />} />
+        <Route path="/coloring" element={<ColoringGame />} />
         <Route path="/spirograph" element={<Spirograph />} />
         <Route path="/catching-stars" element={<CatchingStars />} />
         <Route path="*" element={<Navigate to="/" replace />} />

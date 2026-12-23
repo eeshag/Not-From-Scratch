@@ -1,6 +1,10 @@
 import './ColoringGame.css'
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { COLORING_WORKSHEETS } from '../data/coloringWorksheets.js'
+import { submitGalleryEntry } from '../lib/galleryApi.js'
+
+const GALLERY_NAME_KEY = 'coloring-gallery-name'
 
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 8
@@ -30,6 +34,8 @@ const COLOR_OPTIONS = [
 ]
 
 const compiledWorksheetCache = new Map()
+const outlineLayerCanvas = document.createElement('canvas')
+const outlinePunchCanvas = document.createElement('canvas')
 
 function getCompiledWorksheet(worksheetId) {
   let compiled = compiledWorksheetCache.get(worksheetId)
@@ -98,30 +104,87 @@ function drawWorksheetFills(context, compiled, fills) {
   })
 }
 
-function drawWorksheetLines(context, compiled) {
-  context.save()
+function syncScratchCanvas(canvas, width, height) {
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width
+    canvas.height = height
+  }
+}
+
+function prepareOutlineContext(context, transform) {
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  context.clearRect(0, 0, context.canvas.width, context.canvas.height)
+  context.setTransform(transform)
   context.strokeStyle = OUTLINE_COLOR
   context.fillStyle = OUTLINE_COLOR
   context.lineWidth = OUTLINE_WIDTH
   context.lineCap = 'round'
   context.lineJoin = 'round'
+  context.globalCompositeOperation = 'source-over'
+}
 
-  compiled.compiledRegions.forEach((region) => {
-    context.stroke(region.path2d)
+function drawWorksheetLines(context, compiled) {
+  const { canvas } = context
+  if (!canvas) {
+    return
+  }
+
+  syncScratchCanvas(outlineLayerCanvas, canvas.width, canvas.height)
+  syncScratchCanvas(outlinePunchCanvas, canvas.width, canvas.height)
+
+  const layerContext = outlineLayerCanvas.getContext('2d')
+  const punchContext = outlinePunchCanvas.getContext('2d')
+  if (!layerContext || !punchContext) {
+    return
+  }
+
+  const transform = context.getTransform()
+  const regions = compiled.compiledRegions
+  prepareOutlineContext(layerContext, transform)
+
+  regions.forEach((region, index) => {
+    const laterRegions = regions.slice(index + 1)
+    if (!laterRegions.length) {
+      layerContext.stroke(region.path2d)
+      return
+    }
+
+    // Stroke this region, then punch out every shape drawn above it so
+    // earlier outlines cannot show through later coloring sections.
+    prepareOutlineContext(punchContext, transform)
+    punchContext.stroke(region.path2d)
+    punchContext.globalCompositeOperation = 'destination-out'
+    punchContext.fillStyle = '#000000'
+    laterRegions.forEach((laterRegion) => {
+      punchContext.fill(laterRegion.path2d)
+    })
+
+    layerContext.save()
+    layerContext.setTransform(1, 0, 0, 1, 0, 0)
+    layerContext.drawImage(outlinePunchCanvas, 0, 0)
+    layerContext.restore()
   })
 
+  layerContext.strokeStyle = OUTLINE_COLOR
+  layerContext.fillStyle = OUTLINE_COLOR
+  layerContext.lineWidth = OUTLINE_WIDTH
+  layerContext.lineCap = 'round'
+  layerContext.lineJoin = 'round'
   compiled.compiledDetails.forEach((detail) => {
     if (detail.type === 'fill') {
-      context.fill(detail.path2d)
+      layerContext.fill(detail.path2d)
     } else {
-      context.stroke(detail.path2d)
+      layerContext.stroke(detail.path2d)
     }
   })
 
+  context.save()
+  context.setTransform(1, 0, 0, 1, 0, 0)
+  context.drawImage(outlineLayerCanvas, 0, 0)
   context.restore()
 }
 
-function downloadColoring(compiled, fills, strokes) {
+function renderColoringCanvas(compiled, fills, strokes) {
   const scale = 2
   const canvas = document.createElement('canvas')
   const strokeLayer = document.createElement('canvas')
@@ -133,7 +196,7 @@ function downloadColoring(compiled, fills, strokes) {
   const context = canvas.getContext('2d')
   const strokeContext = strokeLayer.getContext('2d')
   if (!context || !strokeContext) {
-    return
+    return null
   }
 
   strokeContext.setTransform(scale, 0, 0, scale, 0, 0)
@@ -155,6 +218,15 @@ function downloadColoring(compiled, fills, strokes) {
 
   context.setTransform(scale, 0, 0, scale, 0, 0)
   drawWorksheetLines(context, compiled)
+
+  return canvas
+}
+
+function downloadColoring(compiled, fills, strokes) {
+  const canvas = renderColoringCanvas(compiled, fills, strokes)
+  if (!canvas) {
+    return
+  }
 
   const triggerDownload = (url) => {
     const link = document.createElement('a')
@@ -180,22 +252,68 @@ function downloadColoring(compiled, fills, strokes) {
   triggerDownload(canvas.toDataURL('image/png'))
 }
 
+function exportColoringJpeg(compiled, fills, strokes) {
+  const canvas = renderColoringCanvas(compiled, fills, strokes)
+  if (!canvas) {
+    return ''
+  }
+
+  return canvas.toDataURL('image/jpeg', 0.88)
+}
+
+function isTypingTarget(target) {
+  if (!(target instanceof HTMLElement)) {
+    return false
+  }
+
+  const tagName = target.tagName
+  return tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target.isContentEditable
+}
+
 function WorksheetThumbnail({ worksheet, fills }) {
+  const regions = worksheet.regions
+
   return (
     <svg
       className="worksheet-thumb"
       viewBox={`0 0 ${worksheet.width} ${worksheet.height}`}
       aria-hidden="true"
     >
-      {worksheet.regions.map((region) => (
+      <defs>
+        {regions.map((region, index) => (
+          <mask
+            key={`${worksheet.id}-outline-mask-${region.id}`}
+            id={`${worksheet.id}-outline-mask-${index}`}
+            maskUnits="userSpaceOnUse"
+            x="0"
+            y="0"
+            width={worksheet.width}
+            height={worksheet.height}
+          >
+            <rect width={worksheet.width} height={worksheet.height} fill="#ffffff" />
+            {regions.slice(index + 1).map((laterRegion) => (
+              <path key={laterRegion.id} d={laterRegion.path} fill="#000000" />
+            ))}
+          </mask>
+        ))}
+      </defs>
+      {regions.map((region) => (
         <path
-          key={region.id}
+          key={`${region.id}-fill`}
           d={region.path}
           fill={fills[region.id] || '#ffffff'}
+        />
+      ))}
+      {regions.map((region, index) => (
+        <path
+          key={`${region.id}-stroke`}
+          d={region.path}
+          fill="none"
           stroke={OUTLINE_COLOR}
           strokeWidth="6"
           strokeLinecap="round"
           strokeLinejoin="round"
+          mask={`url(#${worksheet.id}-outline-mask-${index})`}
         />
       ))}
       {(worksheet.details || []).map((detail, index) => (
@@ -225,6 +343,12 @@ export default function ColoringGame() {
   const [keyboardPenDown, setKeyboardPenDown] = useState(false)
   const [viewZoom, setViewZoom] = useState(1)
   const [isPanning, setIsPanning] = useState(false)
+  const [showGalleryForm, setShowGalleryForm] = useState(false)
+  const [galleryName, setGalleryName] = useState(() => localStorage.getItem(GALLERY_NAME_KEY) || '')
+  const [galleryNote, setGalleryNote] = useState('')
+  const [galleryStatus, setGalleryStatus] = useState('')
+  const [galleryError, setGalleryError] = useState('')
+  const [isSubmittingGallery, setIsSubmittingGallery] = useState(false)
   const [fillsByWorksheet, setFillsByWorksheet] = useState(() =>
     Object.fromEntries(COLORING_WORKSHEETS.map((sheet) => [sheet.id, {}])),
   )
@@ -323,6 +447,8 @@ export default function ColoringGame() {
     }
 
     const strokeLayer = document.createElement('canvas')
+    const outlineLayer = document.createElement('canvas')
+    let cachedOutlineKey = ''
 
     const redrawCanvas = () => {
       const context = canvas.getContext('2d')
@@ -371,9 +497,29 @@ export default function ColoringGame() {
       applyScreenTransform(context)
       context.drawImage(strokeLayer, 0, 0, clientWidth, clientHeight)
 
+      const { x, y, zoom } = cameraRef.current
+      const outlineKey = `${compiled.id}:${canvas.width}:${canvas.height}:${x}:${y}:${zoom}`
+      if (cachedOutlineKey !== outlineKey) {
+        outlineLayer.width = canvas.width
+        outlineLayer.height = canvas.height
+        const outlineContext = outlineLayer.getContext('2d')
+        if (outlineContext) {
+          applyScreenTransform(outlineContext)
+          outlineContext.clearRect(0, 0, clientWidth, clientHeight)
+          applyWorldTransform(outlineContext)
+          outlineContext.save()
+          outlineContext.beginPath()
+          outlineContext.rect(0, 0, compiled.width, compiled.height)
+          outlineContext.clip()
+          drawWorksheetLines(outlineContext, compiled)
+          outlineContext.restore()
+        }
+        cachedOutlineKey = outlineKey
+      }
+
       // Draw crisp worksheet outlines on top of fills and strokes
-      applyWorldTransform(context)
-      drawWorksheetLines(context, compiled)
+      applyScreenTransform(context)
+      context.drawImage(outlineLayer, 0, 0, clientWidth, clientHeight)
       context.restore()
 
       // Crisp sheet border
@@ -484,6 +630,10 @@ export default function ColoringGame() {
 
   useEffect(() => {
     const handleKeyDown = (event) => {
+      if (isTypingTarget(event.target)) {
+        return
+      }
+
       if (event.key === 'ArrowDown') {
         event.preventDefault()
         setKeyboardPenDown(true)
@@ -518,6 +668,10 @@ export default function ColoringGame() {
     }
 
     const handleKeyUp = (event) => {
+      if (isTypingTarget(event.target)) {
+        return
+      }
+
       if (event.code === 'Space') {
         spaceDownRef.current = false
         if (!panStartRef.current) {
@@ -915,6 +1069,56 @@ export default function ColoringGame() {
     downloadColoring(getActiveCompiled(), getActiveFills(), getActiveStrokes())
   }
 
+  const openGalleryForm = () => {
+    setGalleryError('')
+    setGalleryStatus('')
+    setShowGalleryForm(true)
+  }
+
+  const closeGalleryForm = () => {
+    if (isSubmittingGallery) {
+      return
+    }
+    setShowGalleryForm(false)
+  }
+
+  const handleGallerySubmit = async (event) => {
+    event.preventDefault()
+    const name = galleryName.trim()
+    if (!name) {
+      setGalleryError('Add a name so people know whose page this is.')
+      return
+    }
+
+    const compiled = getActiveCompiled()
+    const imageDataUrl = exportColoringJpeg(compiled, getActiveFills(), getActiveStrokes())
+    if (!imageDataUrl) {
+      setGalleryError('This coloring page could not be saved.')
+      return
+    }
+
+    setIsSubmittingGallery(true)
+    setGalleryError('')
+    setGalleryStatus('')
+
+    try {
+      await submitGalleryEntry({
+        name,
+        note: galleryNote.trim(),
+        worksheetId: compiled.id,
+        worksheetName: compiled.name,
+        imageDataUrl,
+      })
+      localStorage.setItem(GALLERY_NAME_KEY, name)
+      setGalleryNote('')
+      setGalleryStatus('Added to the gallery.')
+    } catch (error) {
+      setGalleryError(error.message || 'This coloring page could not be added.')
+    } finally {
+      setIsSubmittingGallery(false)
+    }
+  }
+
   const canvasCursor =
     isPanning || activeTool === 'pan'
       ? 'grab'
@@ -1099,6 +1303,12 @@ export default function ColoringGame() {
           <button type="button" className="download-button" onClick={handleDownload}>
             Download coloring
           </button>
+          <button type="button" className="gallery-button" onClick={openGalleryForm}>
+            Add to gallery
+          </button>
+          <Link className="gallery-link" to="/gallery">
+            Open gallery
+          </Link>
         </div>
       </aside>
 
@@ -1123,6 +1333,7 @@ export default function ColoringGame() {
             slide around the sheet. Press 0 or Reset to fit the page.
           </p>
           <p>Use Download coloring to save your finished worksheet as a PNG image.</p>
+          <p>Use Add to gallery to share this page, with your name, in the coloring gallery.</p>
         </section>
       )}
 
@@ -1155,9 +1366,71 @@ export default function ColoringGame() {
       </div>
 
       {!showSidebar && (
-        <button type="button" className="download-fab" onClick={handleDownload}>
-          Download coloring
-        </button>
+        <div className="board-fabs">
+          <button type="button" className="download-fab" onClick={handleDownload}>
+            Download coloring
+          </button>
+          <button type="button" className="gallery-fab" onClick={openGalleryForm}>
+            Add to gallery
+          </button>
+          <Link className="gallery-fab-link" to="/gallery">
+            Gallery
+          </Link>
+        </div>
+      )}
+
+      {showGalleryForm && (
+        <div className="gallery-modal-backdrop" onClick={closeGalleryForm}>
+          <form
+            className="gallery-modal"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={handleGallerySubmit}
+          >
+            <h2>Add to gallery</h2>
+            <p>
+              This shares your current worksheet with everyone else. Your name will show
+              next to the page.
+            </p>
+            <label className="control-label" htmlFor="gallery-name">
+              Name
+            </label>
+            <input
+              id="gallery-name"
+              className="gallery-input"
+              type="text"
+              maxLength={40}
+              value={galleryName}
+              onChange={(event) => setGalleryName(event.target.value)}
+              autoComplete="nickname"
+              required
+            />
+            <label className="control-label" htmlFor="gallery-note">
+              Note <span>(optional)</span>
+            </label>
+            <textarea
+              id="gallery-note"
+              className="gallery-textarea"
+              maxLength={140}
+              rows={3}
+              value={galleryNote}
+              onChange={(event) => setGalleryNote(event.target.value)}
+            />
+            {galleryError && <p className="gallery-error">{galleryError}</p>}
+            {galleryStatus && (
+              <p className="gallery-success">
+                {galleryStatus} <Link to="/gallery">See it in the gallery</Link>
+              </p>
+            )}
+            <div className="gallery-modal-actions">
+              <button type="button" className="gallery-cancel" onClick={closeGalleryForm}>
+                Close
+              </button>
+              <button type="submit" className="gallery-submit" disabled={isSubmittingGallery}>
+                {isSubmittingGallery ? 'Adding...' : 'Share page'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </main>
   )

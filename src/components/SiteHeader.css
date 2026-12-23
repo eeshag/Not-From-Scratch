@@ -2,6 +2,10 @@
   --site-header-height: 72px;
 }
 
+html.no-site-header {
+  --site-header-height: 0px;
+}
+
 .site-header {
   position: sticky;
   top: 0;
@@ -9,55 +13,82 @@
   height: var(--site-header-height);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 1rem;
-  padding: 0 1.35rem;
+  padding: 0 1.6rem;
   background: #ffffff;
   box-sizing: border-box;
 }
 
-.site-logo {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  height: 48px;
-  text-decoration: none;
-}
-
-.site-logo img {
-  display: block;
-  height: 100%;
-  width: auto;
-  max-width: min(420px, calc(100vw - 8.5rem));
-  object-fit: contain;
-  object-position: left center;
-}
-
-.site-logo:focus-visible,
 .site-info:focus-visible {
-  outline: 3px solid #0f766e;
+  outline: 3px solid #f59e0b;
   outline-offset: 3px;
 }
 
 .site-info {
   flex: 0 0 auto;
+  width: 40px;
   height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 0.9rem;
-  border: 1px solid #d4d4d8;
-  border-radius: 999px;
+  padding: 0;
+  border: 2px solid #f59e0b;
+  border-radius: 50%;
   background: #ffffff;
-  color: #18181b;
-  font-size: 0.95rem;
+  color: #f59e0b;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.35rem;
+  font-style: italic;
   font-weight: 700;
+  line-height: 1;
   text-decoration: none;
   box-sizing: border-box;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .site-info:hover {
-  border-color: #a1a1aa;
+  background: #f59e0b;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.site-home {
+  position: fixed;
+  top: 1rem;
+  right: 1.6rem;
+  z-index: 50;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 2px solid #f59e0b;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #f59e0b;
+  text-decoration: none;
+  box-sizing: border-box;
+  box-shadow: 0 8px 18px rgba(17, 24, 39, 0.12);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.site-home svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.site-home:hover {
+  background: #f59e0b;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.site-home:focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 3px;
 }
 
 @media (max-width: 640px) {
@@ -65,11 +96,16 @@
     --site-header-height: 64px;
   }
 
-  .site-header {
-    padding: 0 1rem;
+  html.no-site-header {
+    --site-header-height: 0px;
   }
 
-  .site-logo {
-    height: 38px;
+  .site-header {
+    padding: 0 1.15rem;
+  }
+
+  .site-home {
+    top: 0.85rem;
+    right: 1.15rem;
   }
 }

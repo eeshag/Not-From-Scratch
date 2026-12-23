@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+data/gallery/*
+!data/gallery/.gitkeep
 
 # Editor directories and files
 .vscode/*

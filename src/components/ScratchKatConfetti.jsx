@@ -14,7 +14,7 @@ function spawnParticles(width) {
       vy: 1.4 + Math.random() * 2.8,
       r: Math.random() * Math.PI * 2,
       vr: (Math.random() - 0.5) * 0.12,
-      s: 0.22 + Math.random() * 0.38,
+      s: 0.048 + Math.random() * 0.042,
       wobble: Math.random() * Math.PI * 2,
       wobbleSpeed: 0.018 + Math.random() * 0.028,
     })

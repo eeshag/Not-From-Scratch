@@ -3,7 +3,7 @@
   overflow: hidden;
   width: min(1080px, 100%);
   margin: 0 auto;
-  padding: 1.4rem 1.35rem 3.4rem;
+  padding: 1.4rem 4.4rem 3.4rem 1.35rem;
   color: #111827;
   text-align: left;
   box-sizing: border-box;
@@ -451,7 +451,7 @@
 
 @media (max-width: 640px) {
   .about-page {
-    padding: 1.05rem 0.9rem 2.5rem;
+    padding: 1.05rem 3.8rem 2.5rem 0.9rem;
   }
 
   .about-game-grid {

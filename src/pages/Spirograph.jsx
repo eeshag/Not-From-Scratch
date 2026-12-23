@@ -31,6 +31,47 @@ function pointAt(settings, t, cx, cy, scale) {
   return [cx + x * scale, cy + y * scale]
 }
 
+function downloadSpirograph(sourceCanvas) {
+  if (!sourceCanvas || sourceCanvas.width < 1 || sourceCanvas.height < 1) {
+    return
+  }
+
+  const canvas = document.createElement('canvas')
+  canvas.width = sourceCanvas.width
+  canvas.height = sourceCanvas.height
+  const context = canvas.getContext('2d')
+  if (!context) {
+    return
+  }
+
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.drawImage(sourceCanvas, 0, 0)
+
+  const triggerDownload = (url) => {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'spirograph.png'
+    link.click()
+  }
+
+  if (canvas.toBlob) {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        triggerDownload(canvas.toDataURL('image/png'))
+        return
+      }
+
+      const url = URL.createObjectURL(blob)
+      triggerDownload(url)
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    }, 'image/png')
+    return
+  }
+
+  triggerDownload(canvas.toDataURL('image/png'))
+}
+
 export default function Spirograph() {
   const [sides, setSides] = useState(36)
   const [edges, setEdges] = useState(13)
@@ -183,6 +224,13 @@ export default function Spirograph() {
 
         <button className="spiro-toggle" type="button" onClick={toggleRunning}>
           {running ? 'Stop' : 'Start'}
+        </button>
+        <button
+          className="spiro-download"
+          type="button"
+          onClick={() => downloadSpirograph(canvasRef.current)}
+        >
+          Download
         </button>
       </section>
 

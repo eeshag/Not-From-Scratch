@@ -4,6 +4,7 @@ import catchingStarsCard from '../assets/catching-stars-card.png'
 import drawingGameCard from '../assets/drawing-game-card.png'
 import spirographCard from '../assets/spirograph-card.png'
 import coloringGameCard from '../assets/coloring-game-card.png'
+import collectCard from '../assets/collect-card.png'
 
 const games = [
   {
@@ -29,6 +30,12 @@ const games = [
     to: '/coloring',
     cardImage: coloringGameCard,
     note: 'Six worksheets, tap-to-fill, and freehand color.',
+  },
+  {
+    name: 'Collect!!',
+    to: '/collect',
+    cardImage: collectCard,
+    note: 'One gem at a time, plus a bomb you should not touch.',
   },
 ]
 
@@ -166,7 +173,7 @@ export default function AboutPage() {
           This site is meant to feel chill. Just old ideas rebuilt with better skills,
           plus whatever weird experiments come next.
         </p>
-        <Link className="about-cta" to="/">
+        <Link className="about-cta" to="/#timeline">
           Back to the timeline
         </Link>
       </section>

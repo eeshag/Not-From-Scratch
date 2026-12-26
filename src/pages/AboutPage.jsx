@@ -1,43 +1,6 @@
 import './AboutPage.css'
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import catchingStarsCard from '../assets/catching-stars-card.png'
-import drawingGameCard from '../assets/drawing-game-card.png'
-import spirographCard from '../assets/spirograph-card.png'
-import coloringGameCard from '../assets/coloring-game-card.png'
-import collectCard from '../assets/collect-card.png'
-
-const games = [
-  {
-    name: 'Catching Stars',
-    to: '/catching-stars',
-    cardImage: catchingStarsCard,
-    note: 'Space dog, yellow stars, and a very dangerous sun.',
-  },
-  {
-    name: 'Drawing Game',
-    to: '/drawing',
-    cardImage: drawingGameCard,
-    note: 'A rebuilt sketchpad with colors, zoom, and downloads.',
-  },
-  {
-    name: 'Spirograph',
-    to: '/spirograph',
-    cardImage: spirographCard,
-    note: 'Looping pen curves you can reshape and replay.',
-  },
-  {
-    name: 'Coloring Game',
-    to: '/coloring',
-    cardImage: coloringGameCard,
-    note: 'Six worksheets, tap-to-fill, and freehand color.',
-  },
-  {
-    name: 'Collect!!',
-    to: '/collect',
-    cardImage: collectCard,
-    note: 'One gem at a time, plus a bomb you should not touch.',
-  },
-]
 
 function StarDoodle({ className }) {
   return (
@@ -65,8 +28,39 @@ function SwirlDoodle({ className }) {
 }
 
 export default function AboutPage() {
+  const pageRef = useRef(null)
+
+  useEffect(() => {
+    const root = pageRef.current
+    if (!root) return undefined
+
+    const items = [...root.querySelectorAll('[data-reveal]')]
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (reduceMotion) {
+      items.forEach((item) => item.classList.add('is-visible'))
+      return undefined
+    }
+
+    root.classList.add('is-ready')
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return
+          entry.target.classList.add('is-visible')
+          observer.unobserve(entry.target)
+        })
+      },
+      { threshold: 0.16, rootMargin: '0px 0px -6% 0px' },
+    )
+
+    items.forEach((item) => observer.observe(item))
+    return () => observer.disconnect()
+  }, [])
+
   return (
-    <main className="about-page">
+    <main className="about-page" ref={pageRef}>
       <div className="about-doodles" aria-hidden="true">
         <StarDoodle className="about-doodle about-doodle-star-a" />
         <StarDoodle className="about-doodle about-doodle-star-b" />
@@ -74,25 +68,27 @@ export default function AboutPage() {
         <SwirlDoodle className="about-doodle about-doodle-swirl-b" />
         <span className="about-blob about-blob-yellow" />
         <span className="about-blob about-blob-teal" />
-        <span className="about-blob about-blob-pink" />
+        <span className="about-blob about-blob-orange" />
       </div>
 
       <section className="about-hero">
-        <p className="about-kicker">a personal little site</p>
-        <h1>What is Not From Scratch?</h1>
-        <p className="about-lead">
+        <p className="about-kicker" data-reveal>
+          a personal little site
+        </p>
+        <h1 data-reveal>What is Not From Scratch?</h1>
+        <p className="about-lead" data-reveal>
           Not From Scratch is a collection of old Scratch games brought back to life.
           It is a personal little site of games, experiments, and nostalgia.
         </p>
         <div className="about-pills" aria-hidden="true">
-          <span>games</span>
-          <span>experiments</span>
-          <span>nostalgia</span>
+          <span data-reveal>games</span>
+          <span data-reveal>experiments</span>
+          <span data-reveal>nostalgia</span>
         </div>
       </section>
 
       <section className="about-story" aria-label="The story">
-        <article className="about-card about-card-yellow">
+        <article className="about-card about-card-yellow" data-reveal>
           <p className="about-card-label">the old pile</p>
           <h2>Chaotic, badly designed, and fun</h2>
           <p>
@@ -102,7 +98,7 @@ export default function AboutPage() {
           </p>
         </article>
 
-        <article className="about-card about-card-teal">
+        <article className="about-card about-card-teal" data-reveal>
           <p className="about-card-label">the rebuild</p>
           <h2>Same spirit, fewer cursed mechanics</h2>
           <p>
@@ -113,7 +109,7 @@ export default function AboutPage() {
           </p>
         </article>
 
-        <article className="about-card about-card-pink">
+        <article className="about-card about-card-orange" data-reveal>
           <p className="about-card-label">why this exists</p>
           <h2>Scratch got me into coding</h2>
           <p>
@@ -125,27 +121,27 @@ export default function AboutPage() {
       </section>
 
       <section className="about-howto">
-        <h2>How to wander around</h2>
-        <p>
+        <h2 data-reveal>How to wander around</h2>
+        <p data-reveal>
           The home page is a timeline of those projects, ordered by when they were
           published on Scratch.
         </p>
         <ol className="about-steps">
-          <li>
+          <li data-reveal>
             <span className="about-step-num">1</span>
             <div>
               <strong>Follow the timeline</strong>
               <p>Games sit in the order they first showed up on Scratch.</p>
             </div>
           </li>
-          <li>
+          <li data-reveal>
             <span className="about-step-num">2</span>
             <div>
               <strong>Click a game panel</strong>
               <p>That opens the rebuilt version, ready to play.</p>
             </div>
           </li>
-          <li>
+          <li data-reveal>
             <span className="about-step-num">3</span>
             <div>
               <strong>Read the notes beside it</strong>
@@ -155,20 +151,7 @@ export default function AboutPage() {
         </ol>
       </section>
 
-      <section className="about-games">
-        <h2>The rebuilt games</h2>
-        <div className="about-game-grid">
-          {games.map((game) => (
-            <Link className="about-game-card" to={game.to} key={game.name} aria-label={game.name}>
-              <img src={game.cardImage} alt="" />
-              <p>{game.note}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="about-vibe">
-        <p className="about-quote">Chill. Not corporate. Not startup-y.</p>
+      <section className="about-vibe" data-reveal>
         <p>
           This site is meant to feel chill. Just old ideas rebuilt with better skills,
           plus whatever weird experiments come next.

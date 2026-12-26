@@ -1,9 +1,9 @@
 .about-page {
   position: relative;
   overflow: hidden;
-  width: min(1080px, 100%);
-  margin: 0 auto;
-  padding: 1.4rem 4.4rem 3.4rem 1.35rem;
+  width: 100%;
+  margin: 0;
+  padding: 1.4rem clamp(1.4rem, 3.4vw, 2.9rem) 3.4rem;
   color: #111827;
   text-align: left;
   box-sizing: border-box;
@@ -27,7 +27,7 @@
   right: 8%;
   width: 42px;
   color: #f6d56b;
-  transform: rotate(18deg);
+  rotate: 18deg;
   animation: about-float 5.5s ease-in-out infinite;
 }
 
@@ -36,7 +36,7 @@
   left: 1.2%;
   width: 28px;
   color: #7dcdc8;
-  transform: rotate(-12deg);
+  rotate: -12deg;
   animation: about-float 6.4s ease-in-out infinite reverse;
 }
 
@@ -44,9 +44,10 @@
   top: 11.8rem;
   left: 0.4%;
   width: 42px;
-  color: #e945a9;
+  color: #f59e0b;
   opacity: 0.55;
-  transform: rotate(-20deg);
+  rotate: -20deg;
+  animation: about-wobble-a 7.5s ease-in-out infinite;
 }
 
 .about-doodle-swirl-b {
@@ -55,7 +56,8 @@
   width: 62px;
   color: #f59e0b;
   opacity: 0.75;
-  transform: rotate(24deg);
+  rotate: 24deg;
+  animation: about-wobble-b 8.4s ease-in-out infinite;
 }
 
 .about-blob {
@@ -71,6 +73,7 @@
   width: 180px;
   height: 180px;
   background: #fde68a;
+  animation: about-drift 9s ease-in-out infinite;
 }
 
 .about-blob-teal {
@@ -79,55 +82,56 @@
   width: 160px;
   height: 160px;
   background: #99f6e4;
+  animation: about-drift 11s ease-in-out infinite reverse;
 }
 
-.about-blob-pink {
+.about-blob-orange {
   bottom: 40px;
   right: -50px;
   width: 190px;
   height: 190px;
-  background: #fbcfe8;
+  background: #fdba74;
+  animation: about-drift 10s ease-in-out infinite;
 }
 
 .about-hero,
 .about-story,
 .about-howto,
-.about-games,
 .about-vibe {
   position: relative;
   z-index: 1;
 }
 
 .about-hero {
-  max-width: 44rem;
   margin: 0.4rem 0 2.1rem;
 }
 
 .about-kicker {
   display: inline-block;
-  margin: 0 0 0.55rem;
-  padding: 0.18rem 0.7rem 0.28rem;
+  margin: 0 0 0.7rem;
+  padding: 0.28rem 0.75rem 0.32rem;
   border-radius: 999px;
   background: #fff7d6;
   color: #92400e;
-  font-family: 'Caveat', 'Segoe Script', cursive;
-  font-size: 1.35rem;
-  font-weight: 700;
+  font-family: 'Nunito', 'Segoe UI', sans-serif;
+  font-size: 0.92rem;
+  font-weight: 800;
   line-height: 1;
 }
 
 .about-page h1 {
   margin: 0 0 0.85rem;
-  font-family: 'Caveat', 'Segoe Script', cursive;
-  font-size: clamp(2.7rem, 7vw, 4.2rem);
-  font-weight: 700;
-  line-height: 0.95;
+  font-family: 'Nunito', 'Segoe UI', sans-serif;
+  font-size: clamp(2rem, 4.4vw, 2.85rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   color: #111827;
 }
 
 .about-lead {
   margin: 0;
-  max-width: 38rem;
+  max-width: 46rem;
   color: #374151;
   font-size: 1.12rem;
   font-weight: 600;
@@ -142,29 +146,35 @@
 }
 
 .about-pills span {
-  padding: 0.28rem 0.8rem 0.34rem;
+  padding: 0.38rem 0.85rem 0.42rem;
   border: 2px solid #111827;
   border-radius: 999px;
   background: #ffffff;
-  font-family: 'Caveat', 'Segoe Script', cursive;
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-family: 'Nunito', 'Segoe UI', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 800;
   line-height: 1;
+  transition: translate 0.2s ease, rotate 0.2s ease;
 }
 
 .about-pills span:nth-child(1) {
   background: #dbeafe;
-  transform: rotate(-2deg);
+  rotate: -2deg;
 }
 
 .about-pills span:nth-child(2) {
-  background: #fce7f3;
-  transform: rotate(1.5deg);
+  background: #fde68a;
+  rotate: 1.5deg;
 }
 
 .about-pills span:nth-child(3) {
   background: #dcfce7;
-  transform: rotate(-1deg);
+  rotate: -1deg;
+}
+
+.about-pills span:hover {
+  translate: 0 -4px;
+  rotate: 0deg;
 }
 
 .about-story {
@@ -180,28 +190,38 @@
   border-radius: 28px;
   box-shadow: 5px 6px 0 rgba(17, 24, 39, 0.12);
   box-sizing: border-box;
+  transition:
+    translate 0.22s ease,
+    rotate 0.22s ease,
+    box-shadow 0.22s ease;
 }
 
 .about-card-yellow {
   background: #f6d56b;
-  transform: rotate(-1.2deg);
+  rotate: -1.2deg;
 }
 
 .about-card-teal {
   background: #b7ebe6;
-  transform: rotate(1.1deg);
+  rotate: 1.1deg;
 }
 
-.about-card-pink {
-  background: #ffd0ea;
-  transform: rotate(-0.6deg);
+.about-card-orange {
+  background: #fdba74;
+  rotate: -0.6deg;
+}
+
+.about-card:hover {
+  translate: 0 -7px;
+  rotate: 0deg;
+  box-shadow: 7px 10px 0 rgba(17, 24, 39, 0.14);
 }
 
 .about-card-label {
-  margin: 0 0 0.35rem;
-  font-family: 'Caveat', 'Segoe Script', cursive;
-  font-size: 1.35rem;
-  font-weight: 700;
+  margin: 0 0 0.4rem;
+  font-family: 'Nunito', 'Segoe UI', sans-serif;
+  font-size: 0.88rem;
+  font-weight: 800;
   line-height: 1;
   color: #111827;
 }
@@ -218,7 +238,6 @@
 .about-card p:last-child,
 .about-howto > p,
 .about-vibe > p,
-.about-game-card p,
 .about-steps p {
   margin: 0;
   color: #1f2937;
@@ -226,22 +245,21 @@
   line-height: 1.55;
 }
 
-.about-howto,
-.about-games {
+.about-howto {
   margin-bottom: 2.3rem;
 }
 
-.about-howto h2,
-.about-games h2 {
+.about-howto h2 {
   margin: 0 0 0.55rem;
-  font-family: 'Caveat', 'Segoe Script', cursive;
-  font-size: clamp(2rem, 4vw, 2.6rem);
-  font-weight: 700;
-  line-height: 1;
+  font-family: 'Nunito', 'Segoe UI', sans-serif;
+  font-size: clamp(1.45rem, 3vw, 1.85rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 .about-howto > p {
-  max-width: 40rem;
+  max-width: 46rem;
   margin-bottom: 1.1rem;
   color: #374151;
 }
@@ -263,6 +281,18 @@
   border-radius: 22px;
   background: #f8fafc;
   border: 2px solid #e5e7eb;
+  transition:
+    translate 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.about-steps li:hover {
+  translate: 0 -5px;
+  border-color: #111827;
+  background: #ffffff;
+  box-shadow: 4px 5px 0 rgba(17, 24, 39, 0.1);
 }
 
 .about-step-num {
@@ -275,6 +305,11 @@
   background: #7dcdc8;
   color: #111827;
   font-weight: 800;
+  transition: scale 0.2s ease;
+}
+
+.about-steps li:hover .about-step-num {
+  scale: 1.08;
 }
 
 .about-steps strong {
@@ -288,73 +323,6 @@
   font-size: 0.95rem;
 }
 
-.about-game-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.95rem;
-}
-
-.about-game-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  padding: 0.75rem;
-  border: 2.5px solid #111827;
-  border-radius: 24px;
-  background: #ffffff;
-  text-decoration: none;
-  color: inherit;
-  box-sizing: border-box;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
-}
-
-.about-game-card:hover,
-.about-game-card:focus-visible {
-  transform: translateY(-3px);
-  box-shadow: 5px 7px 0 rgba(17, 24, 39, 0.12);
-}
-
-.about-game-card:focus-visible {
-  outline: 3px solid #0f766e;
-  outline-offset: 3px;
-}
-
-.about-game-card img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 16px;
-}
-
-.about-game-fallback {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  min-height: 92px;
-  padding: 0.7rem 0.9rem;
-  border-radius: 16px;
-  background: #f6d56b;
-}
-
-.about-coloring-doodle {
-  width: 84px;
-  height: 64px;
-  flex: 0 0 auto;
-}
-
-.about-game-fallback span {
-  font-family: 'Caveat', 'Segoe Script', cursive;
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 0.95;
-}
-
-.about-game-card p {
-  padding: 0 0.25rem 0.2rem;
-  color: #374151;
-  font-size: 0.98rem;
-}
-
 .about-vibe {
   padding: 1.5rem 1.35rem 1.45rem;
   border: 2.5px solid #111827;
@@ -366,17 +334,7 @@
   text-align: center;
 }
 
-.about-vibe .about-quote {
-  max-width: none;
-  margin: 0 0 0.7rem;
-  font-family: 'Caveat', 'Segoe Script', cursive;
-  font-size: clamp(2.1rem, 5vw, 3.1rem);
-  font-weight: 700;
-  line-height: 1.05;
-  color: #111827;
-}
-
-.about-vibe > p:not(.about-quote) {
+.about-vibe > p {
   max-width: 36rem;
   margin: 0 auto 1.15rem;
   color: #374151;
@@ -395,18 +353,102 @@
   font-weight: 800;
   text-decoration: none;
   box-shadow: 3px 4px 0 rgba(17, 24, 39, 0.14);
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  transition: translate 0.18s ease, box-shadow 0.18s ease;
 }
 
 .about-cta:hover,
 .about-cta:focus-visible {
-  transform: translateY(-2px);
+  translate: 0 -2px;
   box-shadow: 4px 6px 0 rgba(17, 24, 39, 0.14);
 }
 
 .about-cta:focus-visible {
   outline: 3px solid #0f766e;
   outline-offset: 3px;
+}
+
+.about-page.is-ready [data-reveal] {
+  opacity: 0;
+  translate: 0 18px;
+}
+
+.about-page.is-ready [data-reveal].is-visible {
+  opacity: 1;
+  translate: 0 0;
+  animation: about-rise 0.62s cubic-bezier(0.2, 0.85, 0.25, 1.08) backwards;
+}
+
+.about-hero [data-reveal]:nth-child(1) {
+  animation-delay: 0.04s;
+}
+
+.about-hero [data-reveal]:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.about-hero [data-reveal]:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+.about-pills [data-reveal]:nth-child(1) {
+  animation-delay: 0.28s;
+}
+
+.about-pills [data-reveal]:nth-child(2) {
+  animation-delay: 0.36s;
+}
+
+.about-pills [data-reveal]:nth-child(3) {
+  animation-delay: 0.44s;
+}
+
+.about-card:nth-child(1) {
+  animation-delay: 0.04s;
+}
+
+.about-card:nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+.about-card:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+.about-steps li:nth-child(1) {
+  animation-delay: 0.04s;
+}
+
+.about-steps li:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.about-steps li:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+.about-card.is-visible:hover {
+  translate: 0 -7px;
+  rotate: 0deg;
+}
+
+.about-pills span.is-visible:hover {
+  translate: 0 -4px;
+  rotate: 0deg;
+}
+
+.about-steps li.is-visible:hover {
+  translate: 0 -5px;
+}
+
+@keyframes about-rise {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
 }
 
 @keyframes about-float {
@@ -419,15 +461,74 @@
   }
 }
 
+@keyframes about-wobble-a {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: -20deg;
+  }
+  50% {
+    translate: 4px -7px;
+    rotate: -8deg;
+  }
+}
+
+@keyframes about-wobble-b {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 24deg;
+  }
+  50% {
+    translate: -5px -8px;
+    rotate: 34deg;
+  }
+}
+
+@keyframes about-drift {
+  0%,
+  100% {
+    translate: 0 0;
+    scale: 1;
+  }
+  50% {
+    translate: -16px 12px;
+    scale: 1.08;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .about-doodle-star-a,
-  .about-doodle-star-b {
+  .about-doodle-star-b,
+  .about-doodle-swirl-a,
+  .about-doodle-swirl-b,
+  .about-blob-yellow,
+  .about-blob-teal,
+  .about-blob-orange {
     animation: none;
   }
 
-  .about-game-card,
+  .about-page.is-ready [data-reveal],
+  .about-page.is-ready [data-reveal].is-visible {
+    opacity: 1;
+    translate: none;
+    animation: none;
+  }
+
+  .about-pills span,
+  .about-card,
+  .about-steps li,
+  .about-step-num,
   .about-cta {
     transition: none;
+  }
+
+  .about-pills span:hover,
+  .about-card:hover,
+  .about-steps li:hover,
+  .about-cta:hover,
+  .about-cta:focus-visible {
+    translate: none;
   }
 }
 
@@ -439,8 +540,8 @@
 
   .about-card-yellow,
   .about-card-teal,
-  .about-card-pink {
-    transform: none;
+  .about-card-orange {
+    rotate: none;
   }
 
   .about-doodle-swirl-a,
@@ -451,11 +552,7 @@
 
 @media (max-width: 640px) {
   .about-page {
-    padding: 1.05rem 3.8rem 2.5rem 0.9rem;
-  }
-
-  .about-game-grid {
-    grid-template-columns: 1fr;
+    padding: 1.05rem 1.15rem 2.5rem;
   }
 
   .about-blob-yellow {
